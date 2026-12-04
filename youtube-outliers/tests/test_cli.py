@@ -47,7 +47,7 @@ class CliTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.environ["CONTENT_HOME"] = self.tmp.name
-        t = Path(self.tmp.name) / "brandonbuilds" / "brand" / "tracked-accounts"
+        t = Path(self.tmp.name) / "demobrand" / "brand" / "tracked-accounts"
         t.mkdir(parents=True)
         (t / "youtube.md").write_text(TRACKED)
         self._stderr_patch = contextlib.redirect_stderr(io.StringIO())
@@ -59,7 +59,7 @@ class CliTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_run_scores_ranks_tags_and_writes(self):
-        out = outliers.run("brandonbuilds", NOW, "key", fetch_fn=fake_fetch)
+        out = outliers.run("demobrand", NOW, "key", fetch_fn=fake_fetch)
         ids = [c["id"] for c in out["candidates"]]
         self.assertEqual(ids, ["good_hit", "adj_hit", "good_ok"])          # 8.0x, 4.0x, 2.5x
         self.assertTrue(out["candidates"][1]["adjacent"])
@@ -72,7 +72,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual((out["range"], out["range_label"], out["days"]), ("week", "This week", 7))
         self.assertEqual(out["by_range"]["week"]["count"], 3)
         self.assertEqual(out["coverage"]["@good"], 70.0)
-        root = Path(self.tmp.name) / "brandonbuilds" / "research" / "youtube-outliers"
+        root = Path(self.tmp.name) / "demobrand" / "research" / "youtube-outliers"
         self.assertTrue((root / "2026-09-21.json").exists())
         self.assertTrue((root / "2026-09-21.md").exists())
         hist = json.loads((root / "history.json").read_text())
@@ -80,17 +80,17 @@ class CliTests(unittest.TestCase):
         self.assertIn("@good_b0", hist["videos"])                          # every fetched video snapshotted
 
     def test_second_run_tags_seen(self):
-        outliers.run("brandonbuilds", NOW, "key", fetch_fn=fake_fetch)
-        out = outliers.run("brandonbuilds", NOW + timedelta(days=1), "key", fetch_fn=fake_fetch)
+        outliers.run("demobrand", NOW, "key", fetch_fn=fake_fetch)
+        out = outliers.run("demobrand", NOW + timedelta(days=1), "key", fetch_fn=fake_fetch)
         self.assertTrue(out["candidates"][0]["seen"])
 
     def test_days_out_of_range_exits_before_fetching(self):
         with mock.patch("scripts.outliers.load_api_key") as key, \
                 mock.patch("scripts.outliers.fetch.fetch_channel_videos") as fetch_videos:
-            self.assertEqual(outliers.main(["run", "brandonbuilds", "--days", "181"]), 1)
-            self.assertEqual(outliers.main(["run", "brandonbuilds", "--days", "3"]), 1)
+            self.assertEqual(outliers.main(["run", "demobrand", "--days", "181"]), 1)
+            self.assertEqual(outliers.main(["run", "demobrand", "--days", "3"]), 1)
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                outliers.main(["run", "brandonbuilds", "--range", "year"])
+                outliers.main(["run", "demobrand", "--range", "year"])
         key.assert_not_called()
         fetch_videos.assert_not_called()
 
@@ -98,8 +98,8 @@ class CliTests(unittest.TestCase):
         def fetch_older(handle, api_key):
             base = [typical(handle, f"{handle}_b{i}", 35 + i * 10) for i in range(6)]
             return base + [typical(handle, f"{handle}_wk3", 20, 6)] if handle == "@good" else []
-        week = outliers.run("brandonbuilds", NOW, "key", fetch_fn=fetch_older)
-        month = outliers.run("brandonbuilds", NOW, "key", days=30, fetch_fn=fetch_older)
+        week = outliers.run("demobrand", NOW, "key", fetch_fn=fetch_older)
+        month = outliers.run("demobrand", NOW, "key", days=30, fetch_fn=fetch_older)
         self.assertEqual((week["days"], month["days"]), (7, 30))
         self.assertEqual(week["candidates"], [])
         self.assertEqual([c["id"] for c in month["candidates"]], ["@good_wk3"])
@@ -112,7 +112,7 @@ class CliTests(unittest.TestCase):
         with mock.patch("scripts.outliers.load_api_key") as key, \
                 mock.patch("scripts.outliers.fetch.fetch_channel_videos") as fetch_videos, \
                 contextlib.redirect_stdout(buf):
-            self.assertEqual(outliers.main(["collect", "brandonbuilds"]), 0)
+            self.assertEqual(outliers.main(["collect", "demobrand"]), 0)
         key.assert_not_called()
         fetch_videos.assert_not_called()
         self.assertIn("about 4 ScrapeCreators credits", buf.getvalue())
@@ -124,11 +124,11 @@ class CliTests(unittest.TestCase):
         def counting_fetch(handle, api_key):
             calls.append(handle)
             return fake_fetch(handle, api_key)
-        summary = outliers.collect("brandonbuilds", NOW, "key", fetch_fn=counting_fetch)
+        summary = outliers.collect("demobrand", NOW, "key", fetch_fn=counting_fetch)
         self.assertEqual(calls, ["@good", "@adj", "@thin", "@dead"])
         self.assertEqual((summary["attempted"], summary["fetched"], summary["credits"]), (4, 3, 4))
         self.assertEqual(summary["failed"], ["@dead"])
-        root = Path(self.tmp.name) / "brandonbuilds" / "research" / "youtube-outliers"
+        root = Path(self.tmp.name) / "demobrand" / "research" / "youtube-outliers"
         self.assertEqual(sorted(p.name for p in root.iterdir()), ["history.json"])
         hist = json.loads((root / "history.json").read_text())
         self.assertEqual(hist["reported"], {})
@@ -136,23 +136,23 @@ class CliTests(unittest.TestCase):
         self.assertEqual(summary["videos"], len(hist["videos"]))
 
     def test_collect_twice_same_day_does_not_duplicate(self):
-        outliers.collect("brandonbuilds", NOW, "key", fetch_fn=fake_fetch)
-        outliers.collect("brandonbuilds", NOW + timedelta(hours=2), "key", fetch_fn=fake_fetch)
-        root = Path(self.tmp.name) / "brandonbuilds" / "research" / "youtube-outliers"
+        outliers.collect("demobrand", NOW, "key", fetch_fn=fake_fetch)
+        outliers.collect("demobrand", NOW + timedelta(hours=2), "key", fetch_fn=fake_fetch)
+        root = Path(self.tmp.name) / "demobrand" / "research" / "youtube-outliers"
         hist = json.loads((root / "history.json").read_text())
         self.assertEqual(len(hist["videos"]["good_hit"]["observations"]), 1)
 
     def test_run_twice_same_day_does_not_duplicate(self):
-        outliers.run("brandonbuilds", NOW, "key", fetch_fn=fake_fetch)
-        outliers.run("brandonbuilds", NOW + timedelta(hours=1), "key", fetch_fn=fake_fetch)
-        root = Path(self.tmp.name) / "brandonbuilds" / "research" / "youtube-outliers"
+        outliers.run("demobrand", NOW, "key", fetch_fn=fake_fetch)
+        outliers.run("demobrand", NOW + timedelta(hours=1), "key", fetch_fn=fake_fetch)
+        root = Path(self.tmp.name) / "demobrand" / "research" / "youtube-outliers"
         hist = json.loads((root / "history.json").read_text())
         self.assertEqual(len(hist["videos"]["good_hit"]["observations"]), 1)
 
     def test_collect_after_run_keeps_scores(self):
-        outliers.run("brandonbuilds", NOW, "key", fetch_fn=fake_fetch)
-        outliers.collect("brandonbuilds", NOW + timedelta(hours=3), "key", fetch_fn=fake_fetch)
-        root = Path(self.tmp.name) / "brandonbuilds" / "research" / "youtube-outliers"
+        outliers.run("demobrand", NOW, "key", fetch_fn=fake_fetch)
+        outliers.collect("demobrand", NOW + timedelta(hours=3), "key", fetch_fn=fake_fetch)
+        root = Path(self.tmp.name) / "demobrand" / "research" / "youtube-outliers"
         obs = json.loads((root / "history.json").read_text())["videos"]["good_hit"]["observations"]
         self.assertEqual(len(obs), 1)
         self.assertIsNotNone(obs[0]["score"])
@@ -162,11 +162,11 @@ class CliTests(unittest.TestCase):
             if handle != "@good":
                 return []
             return [typical(handle, f"{handle}_{i}", 0.6 + i) for i in range(29)] + [typical(handle, "hit", 12, 6)]
-        out = outliers.run("brandonbuilds", NOW, "key", days=180, fetch_fn=daily)
+        out = outliers.run("demobrand", NOW, "key", days=180, fetch_fn=daily)
         reason = {s["handle"]: s["reason"] for s in out["skipped"]}["@good"]
         self.assertIn("only covers the last 28 days", reason)
         self.assertEqual([c["id"] for c in out["candidates"]], ["hit"])
-        week = outliers.run("brandonbuilds", NOW, "key", fetch_fn=daily)
+        week = outliers.run("demobrand", NOW, "key", fetch_fn=daily)
         self.assertNotIn("@good", {s["handle"] for s in week["skipped"]})
 
     def test_transcript_any_language_flag(self):
@@ -177,7 +177,7 @@ class CliTests(unittest.TestCase):
         ft.assert_called_once_with("https://youtu.be/x", "k", language=None)
 
     def test_max_results_cap(self):
-        out = outliers.run("brandonbuilds", NOW, "key", max_results=1, fetch_fn=fake_fetch)
+        out = outliers.run("demobrand", NOW, "key", max_results=1, fetch_fn=fake_fetch)
         self.assertEqual(len(out["candidates"]), 1)
 
     def test_sparse_channel_with_no_qualifying_candidate_is_evaluated_not_skipped(self):
@@ -186,7 +186,7 @@ class CliTests(unittest.TestCase):
                 return [vid(handle, f"s{i}", 200 + i * 40, 30000) for i in range(3)]
             return fake_fetch(handle, api_key)
 
-        out = outliers.run("brandonbuilds", NOW, "key", fetch_fn=sparse_fetch)
+        out = outliers.run("demobrand", NOW, "key", fetch_fn=sparse_fetch)
         self.assertNotIn("@thin", {item["handle"] for item in out["skipped"]})
         self.assertFalse(any(c["channel"] == "@thin" for c in out["candidates"]))
 
@@ -196,7 +196,7 @@ class CliTests(unittest.TestCase):
 
     def test_main_exits_1_without_key(self):
         with mock.patch("scripts.outliers.load_api_key", return_value=""):
-            rc = outliers.main(["run", "brandonbuilds"])
+            rc = outliers.main(["run", "demobrand"])
         self.assertEqual(rc, 1)
 
     def test_main_run_prints_ranked_list_and_paths(self):
@@ -224,7 +224,7 @@ class CliTests(unittest.TestCase):
         with mock.patch("scripts.outliers.load_api_key", return_value="key"), \
              mock.patch("scripts.outliers.fetch.fetch_channel_videos", side_effect=fake_fetch_now), \
              contextlib.redirect_stdout(buf):
-            rc = outliers.main(["run", "brandonbuilds"])
+            rc = outliers.main(["run", "demobrand"])
         self.assertEqual(rc, 0)
         out = buf.getvalue()
         self.assertIn("1. [", out)
@@ -245,7 +245,7 @@ class CliTests(unittest.TestCase):
         with mock.patch("scripts.outliers.load_api_key", return_value="key"), \
              mock.patch("scripts.outliers.fetch.fetch_channel_videos", side_effect=fetch_only_baseline), \
              contextlib.redirect_stdout(buf):
-            rc = outliers.main(["run", "brandonbuilds"])
+            rc = outliers.main(["run", "demobrand"])
         self.assertEqual(rc, 0)
         self.assertIn("No videos cleared", buf.getvalue())
 
@@ -269,13 +269,13 @@ class PublishTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.environ["CONTENT_HOME"] = self.tmp.name
-        brand = Path(self.tmp.name) / "brandonbuilds" / "brand"
+        brand = Path(self.tmp.name) / "demobrand" / "brand"
         (brand / "tracked-accounts").mkdir(parents=True)
         (brand / "tracked-accounts" / "youtube.md").write_text(TRACKED)
-        (brand / "notion.md").write_text("page_id: 3e33d58f-a612-81fa-91ff-f38449a0647c\n")
+        (brand / "notion.md").write_text("page_id: 11111111-2222-3333-4444-66666666666b\n")
         import contextlib, io
         with contextlib.redirect_stderr(io.StringIO()):
-            self.payload = outliers.run("brandonbuilds", NOW, "key", fetch_fn=fake_fetch)
+            self.payload = outliers.run("demobrand", NOW, "key", fetch_fn=fake_fetch)
         self.notes = Path(self.tmp.name) / "notes.json"
         self.notes.write_text(json.dumps({
             "recommended_title": "A",
@@ -293,7 +293,7 @@ class PublishTests(unittest.TestCase):
         import contextlib, io
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            self.assertEqual(outliers.main(["notes-skeleton", "brandonbuilds"]), 0)
+            self.assertEqual(outliers.main(["notes-skeleton", "demobrand"]), 0)
         sk = json.loads(buf.getvalue())
         self.assertEqual(sk["clusters"][0]["video_ids"], ["good_hit", "adj_hit", "good_ok"])
         self.assertEqual([b["video_id"] for b in sk["breakdowns"]], ["good_hit", "adj_hit", "good_ok"])  # <5 non-adjacent → adjacent backfills
@@ -301,7 +301,7 @@ class PublishTests(unittest.TestCase):
     def test_publish_renders_everything_locally(self):
         import contextlib, io
         with contextlib.redirect_stderr(io.StringIO()):
-            res = outliers.publish("brandonbuilds", self.notes)
+            res = outliers.publish("demobrand", self.notes)
         self.assertNotIn("Full report:", res["discord"])
         self.assertIn("1. **A**", res["discord"])
         md = Path(res["paths"]["md"]).read_text()
@@ -310,10 +310,10 @@ class PublishTests(unittest.TestCase):
         self.assertTrue(Path(res["paths"]["csv"]).exists())
         notion_md = Path(res["paths"]["notion_md"]).read_text()
         self.assertTrue(notion_md.startswith("## Video ideas: top"))
-        self.assertTrue(res["notion_title"].startswith("Outliers: brandonbuilds: "))
+        self.assertTrue(res["notion_title"].startswith("Outliers: demobrand: "))
 
     def test_publish_handles_older_payload_and_notes(self):
-        path = Path(self.tmp.name) / "brandonbuilds" / "research" / "youtube-outliers"
+        path = Path(self.tmp.name) / "demobrand" / "research" / "youtube-outliers"
         payload_path = sorted(path.glob("20*.json"))[0]
         payload = json.loads(payload_path.read_text())
         payload.pop("days", None)
@@ -327,20 +327,20 @@ class PublishTests(unittest.TestCase):
         Path(self.notes).write_text(json.dumps(old_notes))
         import contextlib as cl, io as i
         with cl.redirect_stderr(i.StringIO()):
-            res = outliers.publish("brandonbuilds", self.notes)
+            res = outliers.publish("demobrand", self.notes)
         self.assertIn("## All", Path(res["paths"]["notion_md"]).read_text())
 
     def test_publish_main_no_notion_flag(self):
         import contextlib, io
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            rc = outliers.main(["publish", "brandonbuilds", "--notes", str(self.notes), "--no-notion"])
+            rc = outliers.main(["publish", "demobrand", "--notes", str(self.notes), "--no-notion"])
         self.assertEqual(rc, 0)
-        self.assertIn("YouTube outliers: brandonbuilds", out.getvalue())
+        self.assertIn("YouTube outliers: demobrand", out.getvalue())
         self.assertIn("Files:", out.getvalue())
 
     def test_publish_invalid_notes_exit_1(self):
         import contextlib, io
         self.notes.write_text(json.dumps({"breakdowns": [{"copyable": "nah"}]}))
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(outliers.main(["publish", "brandonbuilds", "--notes", str(self.notes), "--no-notion"]), 1)
+            self.assertEqual(outliers.main(["publish", "demobrand", "--notes", str(self.notes), "--no-notion"]), 1)

@@ -41,7 +41,7 @@ class EnvTests(unittest.TestCase):
     def test_brand_home_uses_content_home(self):
         os.environ["CONTENT_HOME"] = "/tmp/ch"
         try:
-            self.assertEqual(env.brand_home("brandonbuilds"), Path("/tmp/ch/brandonbuilds"))
+            self.assertEqual(env.brand_home("demobrand"), Path("/tmp/ch/demobrand"))
         finally:
             os.environ.pop("CONTENT_HOME", None)
 
