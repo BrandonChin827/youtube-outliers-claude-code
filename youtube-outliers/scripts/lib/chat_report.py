@@ -1,15 +1,15 @@
 """The report as chat Markdown, for users who don't publish to Notion.
 
-Same sections, order, and columns as the Notion page (notion_page.py), in
-plain GitHub-flavored Markdown tables so it renders in a Claude Code session:
-a title line, the top-5 breakdown table, the by-time-range table, one table per
-topic, and channel coverage notes. Claude pastes this file into the chat as is.
+Same sections and order as the Notion page (notion_page.py), in plain
+GitHub-flavored Markdown so it renders in a Claude Code session: a title line,
+one card per top-5 video (thumbnail first, linked to the video, then the idea),
+the by-time-range table, one table per topic, and channel coverage notes. Claude pastes this file into the chat as is.
 """
 
 import re
 
 from .notion_page import BOLD_SCORE, page_title
-from .report import fmt_age, fmt_views, generated_text, label_tags
+from .report import fmt_age, fmt_views, generated_text, label_tags, thumb_url
 
 ICON = "🎯"
 COPY_BADGE = {"yes": "🟢 **Yes**", "partly": "🟡 **Partly**", "no": "🔴 **No**"}
@@ -21,12 +21,14 @@ def esc(value):
     return _SPECIAL.sub(r"\\\1", " ".join(str(value or "").split()))
 
 
-def _link(c):
+def _video_url(c):
     url = str(c.get("url") or "")
-    if not url.startswith("https://"):
-        return esc(c["title"])
-    url = url.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
-    return f"[{esc(c['title'])}]({url})"
+    return url.replace(" ", "%20").replace("(", "%28").replace(")", "%29") if url.startswith("https://") else ""
+
+
+def _link(c):
+    url = _video_url(c)
+    return f"[{esc(c['title'])}]({url})" if url else esc(c["title"])
 
 
 def _table(rows):
@@ -40,6 +42,25 @@ def _copy_cell(b):
     badge = COPY_BADGE.get(verdict, f"**{esc(verdict.capitalize())}**")
     note = generated_text(b.get("copyable_note", ""))
     return f"{badge}: {esc(note)}" if note else badge
+
+
+def _card(b, c, rank):
+    """One top-5 video: the thumbnail (click opens the video), then the idea."""
+    num = rank[c["id"]]
+    out = []
+    if thumb_url(c):
+        image = f"![#{num} · {esc(c['channel'])} · {c['score']}x]({thumb_url(c)})"
+        out += [f"[{image}]({_video_url(c)})" if _video_url(c) else image, ""]
+    out += [f"**{_link(c)}**  ", f"{esc(c['channel'])} · **{c['score']}x** · #{num}", "",
+            f"- **Hook:** {esc(generated_text(b.get('hook', '')))}"]
+    if b.get("thumbnail"):
+        out.append(f"- **Thumbnail:** {esc(generated_text(b['thumbnail']))}")
+    out.append("- **Why it worked:**")
+    out += [f"  - {esc(generated_text(r))}" for r in b.get("why", [])]
+    out.append(f"- **Copy it?** {_copy_cell(b)}")
+    out.append("- **Titles for your channel:**")
+    out += [f"  {i}. {esc(generated_text(t))}" for i, t in enumerate(b.get("titles", []), 1)]
+    return out
 
 
 def _topic_rows(ids, by_id, rank):
@@ -61,14 +82,9 @@ def render(payload, notes):
     breakdowns = [b for b in notes.get("breakdowns", []) if b.get("video_id") in by_id]
     if breakdowns:
         out += [f"## Video ideas: top {len(breakdowns)} breakdowns", ""]
-        rows = [["Video", "Creator", "Score", "Hook", "Why it worked", "Copy it?", "Titles for your channel"]]
-        for b in breakdowns:
-            c = by_id[b["video_id"]]
-            why = " ".join(f"• {esc(generated_text(r))}" for r in b.get("why", []))
-            titles = " ".join(f"{i}. {esc(generated_text(t))}" for i, t in enumerate(b.get("titles", []), 1))
-            rows.append([_link(c), esc(c["channel"]), f"{c['score']}x", esc(generated_text(b.get("hook", ""))),
-                         why, _copy_cell(b), titles])
-        out += _table(rows) + [""]
+        for i, b in enumerate(breakdowns):
+            out += ["---", ""] if i else []
+            out += _card(b, by_id[b["video_id"]], rank) + [""]
 
     ranges = payload.get("by_range") or {}
     if ranges:

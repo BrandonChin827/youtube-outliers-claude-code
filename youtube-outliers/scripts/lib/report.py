@@ -2,16 +2,37 @@
 Kallaway's skills: `[Nx · views] Title — @handle` with the bare URL below)."""
 
 import json
+import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 from .scoring import DEFAULT_DAYS, MIN_SCORE, MIN_VIEWS, RANGE_LABELS, RANGES
 
 TITLE_MAX = 78
+THUMB_HOST = "i.ytimg.com"
+_VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
 def generated_text(value):
     """Remove em dashes from generated copy while leaving source titles untouched."""
     return str(value or "").replace("—", ":")
+
+
+def thumb_url(c, fallback=False):
+    """YouTube's plain thumbnail link for a video, built from its id.
+
+    The scanned link is signed, can go stale when a creator swaps thumbnails, and
+    may serve AVIF, so only its file name is used: an `hq720`/`maxres` name means
+    a 1280x720 version exists. Otherwise, or with `fallback`, use `hqdefault`,
+    which every video has. Returns "" for an invalid id, so nothing else is embedded.
+    """
+    vid = str(c.get("id") or "")
+    if not _VIDEO_ID.match(vid):
+        return ""
+    parts = urlparse(str(c.get("thumbnail") or ""))
+    name = parts.path.rsplit("/", 1)[-1]
+    hd = parts.netloc == THUMB_HOST and name.startswith(("hq720", "maxres"))
+    return f"https://{THUMB_HOST}/vi/{vid}/{'hq720' if hd and not fallback else 'hqdefault'}.jpg"
 
 
 def coverage_note_label(count):
@@ -88,8 +109,8 @@ def write_markdown(path, brand, run_date, candidates, skipped, days=DEFAULT_DAYS
               "## Ranked", ""]
     for i, c in enumerate(candidates, 1):
         lines.append(fmt_line(i, c))
-        if c.get("thumbnail"):
-            lines.append(f"   ![thumb]({c['thumbnail']})")
+        if thumb_url(c):
+            lines.append(f"   ![thumb]({thumb_url(c)})")
     lines += ["", "## Channel coverage notes", ""]
     lines += [f"- {s['handle']}: {generated_text(s['reason'])}" for s in skipped] or ["- none"]
     md = "\n".join(lines)
