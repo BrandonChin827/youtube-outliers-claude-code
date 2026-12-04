@@ -116,4 +116,4 @@ Copy only. `run_setup` and `--no-setup` are removed. The output ends with "Insta
 - Packaging as a Claude Code plugin or marketplace.
 - Automatic updates.
 - Windows/Linux pop-ups.
-- Migrating Brandon's existing `brandonbuilds` folder. It already matches the format and keeps working.
+- Migrating an existing brand folder. It already matches the format and keeps working.

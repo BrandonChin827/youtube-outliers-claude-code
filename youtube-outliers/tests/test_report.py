@@ -58,12 +58,13 @@ class ReportTests(unittest.TestCase):
     def test_write_markdown_and_json(self):
         with tempfile.TemporaryDirectory() as d:
             md_path, json_path = Path(d) / "r.md", Path(d) / "r.json"
-            md = report.write_markdown(md_path, "brandonbuilds", "2026-09-21", [C],
+            c = {**C, "id": "Ab12Cd34Ef5", "thumbnail": "https://i.ytimg.com/vi/Ab12Cd34Ef5/hq720.jpg?sqp=x"}
+            md = report.write_markdown(md_path, "demobrand", "2026-09-21", [c],
                                        [{"handle": "@x", "reason": "fewer than 5 baseline videos"}])
             self.assertEqual(md_path.read_text(), md)
-            self.assertIn("# YouTube outliers: brandonbuilds: 2026-09-21", md)
+            self.assertIn("# YouTube outliers: demobrand: 2026-09-21", md)
             self.assertIn("1 qualifying video", md)
-            self.assertIn("![thumb](https://i.ytimg.com/a.jpg)", md)
+            self.assertIn("![thumb](https://i.ytimg.com/vi/Ab12Cd34Ef5/hq720.jpg)", md)
             self.assertIn("## Channel coverage notes", md)
             self.assertIn("- @x: fewer than 5 baseline videos", md)
             self.assertIn("## Notes", md)

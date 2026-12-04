@@ -1,4 +1,4 @@
-"""Retrying GET and the ScrapeCreators query helper. Stdlib only (urllib)."""
+"""Retrying GET, the ScrapeCreators query helper, and image downloads. Stdlib only (urllib)."""
 
 import json
 import sys
@@ -40,3 +40,20 @@ def sc_get(path, params, api_key):
     qs = "&".join(f"{k}={urllib.request.quote(str(v))}" for k, v in params.items())
     headers = {"x-api-key": api_key, "User-Agent": "youtube-outliers/1.0"}
     return request(f"{SC_BASE}{path}?{qs}", headers)
+
+
+def download_image(url, dest, max_bytes=2_000_000):
+    """Save an image to `dest`. Returns True on success; skips non-images and files over max_bytes."""
+    req = urllib.request.Request(url, headers={"User-Agent": "youtube-outliers/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            if not resp.headers.get("Content-Type", "").startswith("image/"):
+                return False
+            data = resp.read(max_bytes + 1)
+    except (urllib.error.URLError, OSError, TimeoutError):
+        return False
+    if not data or len(data) > max_bytes:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    return True

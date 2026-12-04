@@ -71,9 +71,9 @@ class TimeRangeSectionTests(unittest.TestCase):
         headings = [line for line in md.splitlines() if line.startswith("## ")]
         self.assertEqual(headings[:3], ["## Video ideas: top 1 breakdowns", "## By time range", "## All 4 outliers by topic"])
         section = md.split("## By time range")[1].split("## All")[0]
-        self.assertIn("<td>This month</td>", section)
-        self.assertIn("<td>4</td>", section)
-        self.assertIn("[Title a](https://youtu.be/a)", section)
+        self.assertIn('<column ratio="22">\n**This month**\n</column>\n<column ratio="14">\n4\n</column>', section)
+        self.assertIn('<column ratio="26">\n[Title a](https://youtu.be/a)\n</column>', section)
+        self.assertEqual(section.count("\n---\n"), 2)  # a divider above each range row
 
     def test_page_title_suffix_only_for_longer_ranges(self):
         self.assertEqual(notion_page.page_title({**PAYLOAD, "range": "week"}), "Outliers: b: 2026-09-22")

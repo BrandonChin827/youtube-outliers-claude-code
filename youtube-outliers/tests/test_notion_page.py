@@ -1,4 +1,3 @@
-import re
 import unittest
 
 from scripts.lib import notion_page
@@ -21,27 +20,49 @@ class NotionPageTests(unittest.TestCase):
         md = notion_page.render(PAYLOAD, {**NOTES, "clusters": [{"topic": "Solo", "video_ids": [one]}]})
         self.assertIn("### Solo (1 channel)", md)
 
-    def test_top_table_has_seven_columns_and_colored_verdict(self):
+    def test_top_row_has_table_columns_and_colored_verdict(self):
         md = notion_page.render(PAYLOAD, NOTES)
         top = md.split("## All")[0]
-        self.assertIn("<td>Titles for your channel</td>", top)
-        self.assertEqual(top.count("<col"), 8)  # <colgroup> + 7 <col>
-        self.assertEqual(len(re.findall(r"<col( width=\"\d+\")? />", top)), 7)  # Notion rejects unclosed <col>
-        self.assertIn('<span color="green_bg">**Yes**</span>: do it', top)
-        self.assertIn("1. T1<br>2. T2<br>3. T3", top)
-        self.assertIn("<td>• W</td>", top)
+        self.assertIn('<column ratio="14">\n**[Title a](https://youtu.be/a)**\n\n@x\n\n**12.0x** · #1\n</column>', top)
+        self.assertIn('<column ratio="16">\nH\n</column>', top)
+        self.assertIn('<column ratio="18">\n- W\n</column>', top)
+        self.assertIn('<column ratio="12">\n<span color="green_bg">**Yes**</span>: do it\n</column>', top)
+        self.assertIn('<column ratio="14">\n1. T1\n2. T2\n3. T3\n</column>', top)
+        self.assertNotIn("<table", top)
+
+    def test_header_row_comes_first_and_matches_row_widths(self):
+        top = notion_page.render(PAYLOAD, NOTES).split("## All")[0]
+        header = top.split("</columns>")[0]
+        for label in notion_page.ROW_HEADER:
+            self.assertIn(f"**{label}**", header)
+        self.assertEqual(sum(notion_page.ROW_RATIOS), 100)
+        self.assertEqual(len(notion_page.ROW_RATIOS), len(notion_page.ROW_HEADER))
+
+    def test_range_rows_line_up_with_topic_columns_and_page_has_no_tables(self):
+        payload = {**PAYLOAD, "by_range": {"week": {"label": "This week", "count": 2, "top": ["a"]}}}
+        md = notion_page.render(payload, NOTES)
+        self.assertNotIn("<table", md)
+        self.assertEqual(sum(notion_page.RANGE_RATIOS), 100)
+        self.assertEqual(notion_page.RANGE_RATIOS[:4], notion_page.TOPIC_RATIOS[:4])
+
+    def test_topics_are_rows_with_header_not_tables(self):
+        rest = notion_page.render(PAYLOAD, NOTES).split("## All")[1]
+        self.assertNotIn("<table", rest)
+        self.assertIn('<column ratio="16">\n**Thumbnail**\n</column>\n<column ratio="26">\n**Video**', rest)
+        self.assertEqual(sum(notion_page.TOPIC_RATIOS), 100)
+        self.assertEqual(len(notion_page.TOPIC_RATIOS), len(notion_page.TOPIC_HEADER))
 
     def test_topic_scores_bold_at_ten_and_above(self):
         md = notion_page.render(PAYLOAD, NOTES)
-        self.assertIn("<td>**12.0x**</td>", md)
-        self.assertIn("<td>8.0x</td>", md)
-        self.assertIn("<td>breakout · high confidence · adjacent</td>", md)
+        self.assertIn('<column ratio="9">\n**12.0x**\n</column>', md)
+        self.assertIn('<column ratio="9">\n8.0x\n</column>', md)
+        self.assertIn('<column ratio="14">\nbreakout · high confidence · adjacent\n</column>', md)
 
     def test_tag_column_shows_early_and_confidence(self):
         cands = [{**PAYLOAD["candidates"][0], "age_days": 0.6, "early": True, "confidence": "low"}]
         md = notion_page.render({**PAYLOAD, "candidates": cands}, NOTES)
-        self.assertIn(r"<td>\<1d</td>", md)  # "<" is escaped in Notion Markdown
-        self.assertIn("<td>breakout · early · low confidence</td>", md)
+        self.assertIn('<column ratio="7">\n\\<1d\n</column>', md)  # "<" is escaped in Notion Markdown
+        self.assertIn('<column ratio="14">\nbreakout · early · low confidence\n</column>', md)
 
     def test_escapes_special_characters_but_keeps_links(self):
         payload = {**PAYLOAD, "candidates": [{**PAYLOAD["candidates"][0], "title": "Make $15,000 [fast] | now"}]}

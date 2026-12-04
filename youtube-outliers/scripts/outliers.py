@@ -9,6 +9,7 @@
   python3 outliers.py transcript <url> [--lang en]         # print a video's transcript (1 credit)
   python3 outliers.py notes-skeleton <brand> [--date D]    # print a notes.json template with real video ids
   python3 outliers.py shortlist <brand> --notes notes.json # the 5 videos to break down (relevance, then score)
+  python3 outliers.py thumbnails <brand> --ids a,b,c       # save those videos' thumbnails for review (free)
   python3 outliers.py publish <brand> --notes notes.json   # render Notes/CSV + chat summary from notes.json
                                 [--date D]
 
@@ -30,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # make `scripts.lib` importable when run directly
 
 from scripts.lib import chat_report, fetch, history, notes as notes_mod, notion_page, report  # noqa: E402
+from scripts.lib.http import download_image  # noqa: E402
 from scripts.lib.env import brand_home, load_api_key  # noqa: E402
 from scripts.lib.scoring import (DEFAULT_RANGE, MAX_DAYS, MIN_DAYS, MIN_SCORE, RANGE_LABELS, RANGES,  # noqa: E402
                                  by_range, channel_coverage_days, is_long_form, score_channel)
@@ -180,6 +182,27 @@ def load_payload(brand, run_date=None):
     return json.loads(path.read_text())
 
 
+def save_thumbnails(brand, ids, run_date=None, download=None):
+    """Download candidate thumbnails to <run-date>-thumbs/<id>.jpg so the agent can look at them.
+
+    Only i.ytimg.com links (report.thumb_url) are fetched, falling back to hqdefault;
+    no ScrapeCreators credits.
+    Returns {id: path or None}, where None means the id or download failed.
+    """
+    download = download or download_image
+    payload = load_payload(brand, run_date)
+    by_id = {c["id"]: c for c in payload["candidates"]}
+    out_dir = brand_home(brand) / "research" / "youtube-outliers" / f"{payload['run_date']}-thumbs"
+    saved = {}
+    for vid in ids:
+        c = by_id.get(vid)
+        dest = out_dir / f"{vid}.jpg"
+        ok = bool(c and report.thumb_url(c)) and (download(report.thumb_url(c), dest) or
+                                                  download(report.thumb_url(c, fallback=True), dest))
+        saved[vid] = str(dest) if ok else None
+    return saved
+
+
 def publish(brand, notes_path, run_date=None):
     """Render everything derived from notes.json. Returns {"discord", "paths"}."""
     payload = load_payload(brand, run_date)
@@ -227,6 +250,10 @@ def main(argv=None):
     sl.add_argument("brand")
     sl.add_argument("--notes", required=True)
     sl.add_argument("--date")
+    th = sub.add_parser("thumbnails")
+    th.add_argument("brand")
+    th.add_argument("--ids", required=True, help="comma-separated video ids, e.g. the shortlist")
+    th.add_argument("--date")
     pb = sub.add_parser("publish")
     pb.add_argument("brand")
     pb.add_argument("--notes", required=True)
@@ -254,6 +281,13 @@ def main(argv=None):
             fit = (rel.get(c["id"]) or "medium").lower()
             print(f"{i}. [{fit} fit · #{rank[c['id']]}] {report.fmt_line(rank[c['id']], c).split('] ', 1)[1]}")
         return 0
+
+    if args.cmd == "thumbnails":
+        ids = [v.strip() for v in args.ids.split(",") if v.strip()]
+        saved = save_thumbnails(args.brand, ids, args.date)
+        for vid, path in saved.items():
+            print(f"{vid}: {path}" if path else f"{vid}: not saved")
+        return 0 if any(saved.values()) else 1
 
     if args.cmd == "publish":
         try:

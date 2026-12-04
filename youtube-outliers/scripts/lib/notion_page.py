@@ -1,21 +1,26 @@
 """The weekly Notion page, rendered as Notion-flavored Markdown.
 
 Claude publishes this file verbatim through the Notion connector, so every
-device and every agent produces the same page: a top-5 breakdown table, one
-table per topic cluster, channel coverage notes, and local file paths.
+device and every agent produces the same page: one table-style row per top-5
+video (large thumbnail on the left, then video, hook, why, copy verdict and
+titles), the same kind of rows per topic cluster (thumbnail, video, channel,
+score, views, age, rank, tag), channel coverage notes, and local file paths. The page is set to full width so the rows have room.
 Spec: notion://docs/enhanced-markdown-spec (fetch it with the Notion connector).
 """
 
 import re
 
-from .report import fmt_age, fmt_views, generated_text, label_tags
+from .report import fmt_age, fmt_views, generated_text, label_tags, thumb_url
 
 ICON = "🎯"
 COPYABLE_COLOR = {"yes": "green_bg", "partly": "yellow_bg", "no": "red_bg"}
 BOLD_SCORE = 10  # topic tables bold scores at or above this
-TOP_WIDTHS = [336, 149, None, 212, 192, 222, 243]
-TOPIC_WIDTHS = [420, 149, None, None, None, None, None]
-RANGE_WIDTHS = [160, None, 420, None]
+ROW_HEADER = ["Thumbnail", "Video", "Hook", "Why it worked", "Copy it?", "Titles for your channel"]
+ROW_RATIOS = (26, 14, 16, 18, 12, 14)  # column widths (%) for the top-5 rows
+TOPIC_HEADER = ["Thumbnail", "Video", "Channel", "Score", "Views", "Age", "#", "Tag"]
+TOPIC_RATIOS = (16, 26, 13, 9, 9, 7, 6, 14)  # column widths (%) for the topic rows
+RANGE_HEADER = ["Thumbnail", "Best video", "Channel", "Score", "Range", "Outliers"]
+RANGE_RATIOS = (16, 26, 13, 9, 22, 14)  # lines up with the topic columns below
 TITLE_RANGE = {"month": "1 month", "3months": "3 months", "6months": "6 months"}
 _SPECIAL = re.compile(r"([\\*~`$\[\]<>{}|^])")
 
@@ -51,18 +56,6 @@ def _code(value):
     return "`" + str(value or "").replace("`", "'") + "`"  # a backtick would end the code span
 
 
-def _table(rows, widths):
-    out = ['<table header-row="true">', "<colgroup>"]
-    out += [f'<col width="{w}" />' if w else "<col />" for w in widths]  # Notion requires self-closing cols
-    out.append("</colgroup>")
-    for row in rows:
-        out.append("<tr>")
-        out += [f"<td>{cell}</td>" for cell in row]
-        out.append("</tr>")
-    out.append("</table>")
-    return out
-
-
 def _copy_cell(b):
     verdict = (b.get("copyable") or "").lower()
     badge = f'<span color="{COPYABLE_COLOR.get(verdict, "gray_bg")}">**{esc(verdict.capitalize())}**</span>'
@@ -70,15 +63,40 @@ def _copy_cell(b):
     return f"{badge}: {esc(note)}" if note else badge
 
 
+def _columns(cells, ratios=ROW_RATIOS):
+    out = ["<columns>"]
+    for ratio, cell in zip(ratios, cells):
+        out += [f'<column ratio="{ratio}">'] + (cell or [" "]) + ["</column>"]
+    return out + ["</columns>"]
+
+
+def _row(b, c, rank):
+    """One top-5 video as a table-style row: the large thumbnail first, then the old table's columns.
+    Notion tables can't hold images, so each row is a set of side-by-side columns sized like a table."""
+    url = thumb_url(c)
+    thumb = [f"![#{rank[c['id']]} · {esc(c['channel'])} · {c['score']}x]({url})"] if url else []
+    if b.get("thumbnail"):
+        thumb += ["", f"**Thumbnail:** {esc(generated_text(b['thumbnail']))}"]
+    video = [f"**{_link(c)}**", "", esc(c["channel"]), "", f"**{c['score']}x** · #{rank[c['id']]}"]
+    hook = [esc(generated_text(b.get("hook", "")))]
+    why = [f"- {esc(generated_text(r))}" for r in b.get("why", [])]
+    titles = [f"{i}. {esc(generated_text(t))}" for i, t in enumerate(b.get("titles", []), 1)]
+    return _columns([thumb, video, hook, why, [_copy_cell(b)], titles])
+
+
 def _topic_rows(ids, by_id, rank):
-    header = ["Video", "Channel", "Score", "Views", "Age", "#", "Tag"]
-    rows = [header]
+    """A topic as table-style rows: a header, then one row per video with its thumbnail on the left.
+    Notion tables can't hold images, so these are side-by-side columns sized like the old table."""
+    out = _columns([[f"**{h}**"] for h in TOPIC_HEADER], TOPIC_RATIOS)
     for v in ids:
         c = by_id[v]
+        url = thumb_url(c)
         score = f"{c['score']}x"
-        rows.append([_link(c), esc(c["channel"]), f"**{score}**" if c["score"] >= BOLD_SCORE else score,
-                     fmt_views(c["views"]), esc(fmt_age(c)), str(rank[v]), esc(" · ".join(label_tags(c)))])
-    return rows
+        cells = [[f"![]({url})"] if url else [], [_link(c)], [esc(c["channel"])],
+                 [f"**{score}**" if c["score"] >= BOLD_SCORE else score], [fmt_views(c["views"])],
+                 [esc(fmt_age(c))], [str(rank[v])], [esc(" · ".join(label_tags(c)))]]
+        out += ["", "---", ""] + _columns(cells, TOPIC_RATIOS)  # a divider above every row, like table lines
+    return out
 
 
 def render(payload, notes):
@@ -91,24 +109,21 @@ def render(payload, notes):
     breakdowns = [b for b in notes.get("breakdowns", []) if b.get("video_id") in by_id]
     if breakdowns:
         out.append(f"## Video ideas: top {len(breakdowns)} breakdowns")
-        rows = [["Video", "Creator", "Score", "Hook", "Why it worked", "Copy it?", "Titles for your channel"]]
+        out += _columns([[f"**{h}**"] for h in ROW_HEADER])
         for b in breakdowns:
-            c = by_id[b["video_id"]]
-            why = "<br>".join(f"• {esc(generated_text(r))}" for r in b.get("why", []))
-            titles = "<br>".join(f"{i}. {esc(generated_text(t))}" for i, t in enumerate(b.get("titles", []), 1))
-            rows.append([_link(c), esc(c["channel"]), f"{c['score']}x", esc(generated_text(b.get("hook", ""))),
-                         why, _copy_cell(b), titles])
-        out += _table(rows, TOP_WIDTHS)
+            out += ["", "---", ""] + _row(b, by_id[b["video_id"]], rank)
 
     ranges = payload.get("by_range") or {}
     if ranges:
         out.append("## By time range")
-        rows = [["Range", "Outliers", "Best video", "Score"]]
+        out += _columns([[f"**{h}**"] for h in RANGE_HEADER], RANGE_RATIOS)
         for r in ranges.values():
             best = by_id.get((r.get("top") or [None])[0])
-            rows.append([esc(r["label"]), str(r["count"]), _link(best) if best else "none",
-                         f"{best['score']}x" if best else ""])
-        out += _table(rows, RANGE_WIDTHS)
+            url = thumb_url(best) if best else ""
+            cells = [[f"![]({url})"] if url else [], [_link(best) if best else "none"],
+                     [esc(best["channel"])] if best else [], [f"{best['score']}x"] if best else [],
+                     [f"**{esc(r['label'])}**"], [str(r["count"])]]
+            out += ["", "---", ""] + _columns(cells, RANGE_RATIOS)
 
     out.append(f"## All {len(cands)} outliers by topic")
     placed = set()
@@ -121,11 +136,11 @@ def render(payload, notes):
         trend = " · trend" if cl.get("trend") else ""
         word = "channel" if channels == 1 else "channels"
         out.append(f"### {esc(generated_text(cl.get('topic', 'Topic')))} ({channels} {word}{trend})")
-        out += _table(_topic_rows(ids, by_id, rank), TOPIC_WIDTHS)
+        out += _topic_rows(ids, by_id, rank)
     rest = [c["id"] for c in cands if c["id"] not in placed]
     if rest:
         out.append("### Everything else")
-        out += _table(_topic_rows(rest, by_id, rank), TOPIC_WIDTHS)
+        out += _topic_rows(rest, by_id, rank)
 
     out.append("## Channel coverage notes")
     skipped = payload.get("skipped") or []

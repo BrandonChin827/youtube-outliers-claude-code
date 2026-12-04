@@ -2,7 +2,7 @@
 
 Find the videos in your niche that are doing unusually well, from this week back to the last 6 months, and turn them into video ideas for your channel.
 
-It checks the creators you follow and compares every long-form video with that creator's normal views. It groups the breakouts by topic and breaks down the five that fit your channel best: the hook, why it worked, and three title ideas written for your channel. Reports are saved on your computer, and can also go to Notion.
+It checks the creators you follow and compares every long-form video with that creator's normal views. It groups the breakouts by topic and breaks down the five that fit your channel best: the thumbnail, the hook, why it worked, and three title ideas written for your channel. Reports are saved on your computer, and can also go to Notion.
 
 ## Get started
 
@@ -50,6 +50,7 @@ With Notion, each report becomes a Notion page you can open in your browser or t
 | Checking your key during setup | at most 1, once |
 | Scan (any time range) | about 1 per creator you follow (5 to 30 creators) |
 | Top-five breakdowns | 5 to 10 (one transcript each, plus one if a video has no English transcript) |
+| Thumbnails and thumbnail notes for the top five | 0 |
 | Re-formatting or re-publishing a report | 0 |
 | Optional snapshot collection (only if you ask) | about 1 per creator, each time |
 

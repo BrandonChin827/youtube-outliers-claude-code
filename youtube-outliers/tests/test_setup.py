@@ -110,16 +110,16 @@ class KeyTests(unittest.TestCase):
 class BrandTests(unittest.TestCase):
     def test_brand_named_after_channel_with_profile_and_competitors(self):
         with sandbox() as (_, content):
-            code, out = run(["brand", "--channel", "https://www.youtube.com/@BrandonBuildsOnline/videos",
+            code, out = run(["brand", "--channel", "https://www.youtube.com/@DemoChannel/videos",
                              "--about", "AI for beginners.",
-                             "--add", "@nateherk, https://youtube.com/@nicksaraev, @BrandonBuildsOnline"])
+                             "--add", "@nateherk, https://youtube.com/@nicksaraev, @DemoChannel"])
             info = json.loads(out)
             self.assertEqual(code, 0)
-            self.assertEqual(info["name"], "brandonbuildsonline")
+            self.assertEqual(info["name"], "demochannel")
             self.assertEqual(info["handles"], ["@nateherk", "@nicksaraev"])
             self.assertTrue(info["skipped_own_channel"])
-            profile = (content / "brandonbuildsonline" / "brand" / "profile.md").read_text()
-            self.assertIn("## My channel\nhttps://www.youtube.com/@BrandonBuildsOnline\n", profile)
+            profile = (content / "demochannel" / "brand" / "profile.md").read_text()
+            self.assertIn("## My channel\nhttps://www.youtube.com/@DemoChannel\n", profile)
             self.assertIn("## My content\nAI for beginners.\n", profile)
             self.assertIn("## Title style", profile)
 
@@ -173,10 +173,10 @@ class BrandTests(unittest.TestCase):
             self.assertNotIn("Old.", profile)
 
     def test_notion_page_from_link(self):
-        page = "3e33d58fa61281269869e845e7e89ab7"
+        page = "1111111122223333444455555555555a"
         with sandbox():
             code, out = run(["brand", "--channel", "@me", "--notion-page", f"https://www.notion.so/Research-{page}?pvs=4"])
-            self.assertEqual(json.loads(out)["notion_page"], "3e33d58f-a612-8126-9869-e845e7e89ab7")
+            self.assertEqual(json.loads(out)["notion_page"], "11111111-2222-3333-4444-55555555555a")
 
     def test_bad_inputs_fail_cleanly(self):
         with sandbox(), mock.patch("sys.stderr", new_callable=StringIO) as err:

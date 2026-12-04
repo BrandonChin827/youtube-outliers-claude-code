@@ -12,6 +12,7 @@ Schema:
   "clusters": [{"topic": "...", "trend": true, "video_ids": ["id", ...]}],
   "breakdowns": [{"video_id": "id", "hook": "...", "why": ["...", "..."],
                   "copyable": "yes" | "partly" | "no", "copyable_note": "...",
+                  "thumbnail": "...",  # optional: what the thumbnail does
                   "titles": ["...", "...", "..."]}],
   "relevance": {"video_id": "high" | "medium" | "low"}
 }
@@ -71,6 +72,8 @@ def validate(notes):
             problems.append(f"breakdowns[{i}].why must be a non-empty list of non-empty strings")
         if not isinstance(b.get("titles", []), list):
             problems.append(f"breakdowns[{i}].titles must be a list")
+        if not isinstance(b.get("thumbnail", ""), str):
+            problems.append(f"breakdowns[{i}].thumbnail must be a string")
     return problems + validate_relevance(notes)
 
 
@@ -127,7 +130,8 @@ def skeleton(payload, top_n=5):
         "clusters": [{"topic": "", "trend": False, "video_ids": [c["id"] for c in cands]}],
         "relevance": {c["id"]: "" for c in cands},
         "breakdowns": [{"video_id": c["id"], "_title": c["title"], "hook": "", "why": [],
-                        "copyable": "yes", "copyable_note": "", "titles": ["", "", ""]} for c in top],
+                        "copyable": "yes", "copyable_note": "", "thumbnail": "",
+                        "titles": ["", "", ""]} for c in top],
     }
 
 
@@ -169,6 +173,8 @@ def render_markdown_notes(payload, notes):
             out += ["", f"#### {c['channel']} | {c['title']} | {c['score']}x", f"- **Link:** {c['url']}",
                     f"- **Hook:** {generated_text(b.get('hook', ''))}", "- **Why it worked** (inference):"]
             out += [f"  - {generated_text(reason)}" for reason in b.get("why", [])]
+            if b.get("thumbnail"):
+                out.append(f"- **Thumbnail:** {generated_text(b['thumbnail'])}")
             note = f": {generated_text(b['copyable_note'])}" if b.get("copyable_note") else ""
             out += [f"- **Copyable?** {b.get('copyable', '')}{note}",
                     "- **Titles for you:** " + " · ".join(f"{i}) {generated_text(t)}" for i, t in enumerate(b.get("titles", []), 1))]

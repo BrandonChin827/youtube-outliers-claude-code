@@ -8,7 +8,7 @@ def load_tracked(path):
 
     Handles are normalized to start with '@'. A row is 'adjacent' when its
     category or notes mention the word 'adjacent' (case-insensitive) — those
-    outliers are shown but tagged so Brandon can skim past them.
+    outliers are shown but tagged so you can skim past them.
     """
     path = Path(path)
     if not path.exists():

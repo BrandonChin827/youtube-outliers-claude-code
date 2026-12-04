@@ -22,12 +22,13 @@ class ChatReportTests(unittest.TestCase):
     def test_title_line_matches_notion_page_title(self):
         self.assertTrue(self.render().startswith("# 🎯 Outliers: b: 2026-09-22 (1 month)\n"))
 
-    def test_top_table_has_seven_columns_and_badges(self):
+    def test_top_card_has_idea_and_badges(self):
         md = self.render()
-        self.assertIn("| Video | Creator | Score | Hook | Why it worked | Copy it? | Titles for your channel |", md)
-        self.assertIn("|---|---|---|---|---|---|---|", md)
-        self.assertIn("🟢 **Yes**: do it", md)
-        self.assertIn("1. T1 2. T2 3. T3", md)
+        self.assertIn("**[Title a](https://youtu.be/a)**  \n@x · **12.0x** · #1", md)
+        self.assertIn("- **Hook:** H", md)
+        self.assertIn("- **Why it worked:**\n  - W", md)
+        self.assertIn("- **Copy it?** 🟢 **Yes**: do it", md)
+        self.assertIn("- **Titles for your channel:**\n  1. T1\n  2. T2\n  3. T3", md)
 
     def test_topic_table_rows_match_notion_columns(self):
         md = self.render()
